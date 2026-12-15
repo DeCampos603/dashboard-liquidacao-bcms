@@ -90,3 +90,9 @@ dashboard-liquidacao-bcms/
 ├── .gitignore                      # Regras de exclusão do Git
 └── README.md                       # Documentação técnica e guia operacional
 ```
+
+## Autoria e direitos
+
+Desenvolvido por **3º Sgt De Campos**, Aux SALC do Batalhão Central de Manutenção e Suprimento (BCMS).
+
+Todos os direitos reservados. Sistema de uso interno da administração militar: ter acesso ao código não autoriza seu uso, cópia ou distribuição. Veja [LICENSE](LICENSE).
