@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>try{var t=new URLSearchParams(location.search).get("tema")||localStorage.getItem("bcms.tema");if(t==="light"||t==="dark")document.querySelector('meta[name="color-scheme"]').content=t}catch(e){}</script>
-  <script src="ui/ponte/bcms-ponte-legado.js"></script>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0f3d3e" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081415" media="(prefers-color-scheme: dark)">
@@ -18,7 +17,8 @@
   <link rel="stylesheet" href="ui/v1/bcms-tokens.css">
   <link rel="stylesheet" href="ui/v1/bcms-base.css">
 
-  <!-- Apache ECharts via CDN (defer para não bloquear a primeira pintura) -->
+  <!-- Apache ECharts e base de dados (defer para não bloquear a primeira pintura) -->
+  <script src="data.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js" defer></script>
 
   <style>
@@ -229,6 +229,7 @@
       font-size: var(--bcms-t-sm);
       color: var(--text-main);
       line-height: 1.55;
+      min-height: 5.5rem;
     }
 
     /* Navegação em Abas */
@@ -814,25 +815,27 @@
   <script src="ui/v1/bcms-tema.js" defer></script>
 </head>
 <body>
+  <a class="bcms-pular" href="#conteudo">Pular para o conteúdo principal</a>
 
   <div class="container">
     <!-- Header Topbar -->
     <header class="header">
       <div class="header-left">
-        <div class="badge-icon">🏛️</div>
+        <div class="badge-icon" aria-hidden="true">🏛️</div>
         <div class="header-titles">
-          <h1>SICOF · Controle de Liquidação & Restos a Pagar</h1>
+          <h1>SICOF · Controle de Liquidação &amp; Restos a Pagar</h1>
           <p><strong>Batalhão Central de Manutenção e Suprimento (BCMS)</strong> · Base de Apoio Logístico (Ba Ap Log) · Exercício 2026</p>
         </div>
       </div>
       <div class="header-controls">
+        <label class="bcms-vh" for="select-ug">Unidade Gestora</label>
         <select id="select-ug" class="select-ug" onchange="window.filtrarPorUG(this.value)">
           <option value="consolidado">Consolidado BCMS (160329 + 167329)</option>
           <option value="160329">UG 160329 · BCMS (OGU)</option>
           <option value="167329">UG 167329 · BCMS (Fundo do Exército)</option>
         </select>
-        <button class="btn-control" onclick="window.exportarExcel()">
-          📥 Exportar Excel (.xls)
+        <button type="button" class="btn-control" onclick="window.exportarExcel()">
+          <span aria-hidden="true">📥</span> Exportar Excel (.csv)
         </button>
         <button class="bcms-tema-botao" type="button" data-bcms-tema>
           <span class="so-claro">
@@ -847,199 +850,204 @@
       </div>
     </header>
 
-    <div id="banner-auditoria" style="background:var(--accent-amber-subtle);border:1px solid var(--accent-amber);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:0.85rem;"></div>
-    <!-- Navegação de Abas -->
-    <nav class="tabs-nav">
-      <button class="tab-btn active" onclick="window.mudarAba('visao-geral', this)">
-        📊 Visão Geral & Indicadores
-      </button>
-      <button class="tab-btn" onclick="window.mudarAba('empenhos', this)">
-        📑 Notas de Empenho (2026)
-      </button>
-      <button class="tab-btn" onclick="window.mudarAba('restos-pagar', this)">
-        ⏳ Restos a Pagar (RPNP / RPP)
-      </button>
-      <button class="tab-btn" onclick="window.mudarAba('fornecedores', this)">
-        🏢 Raio-X de Fornecedores
-      </button>
-    </nav>
+    <main id="conteudo">
+      <div id="banner-auditoria" class="banner-auditoria" role="status" aria-live="polite"></div>
 
-    <!-- ABA 1: VISÃO GERAL -->
-    <section id="aba-visao-geral" class="tab-content active">
-      <!-- 4 Cards de KPIs -->
-      <div class="kpi-grid">
-        <div class="kpi-card blue">
-          <div class="kpi-header">
-            <span class="kpi-label">Despesa Empenhada (2026)</span>
-            <span class="kpi-conta">Conta 62211 / 62213</span>
-          </div>
-          <div class="kpi-value" id="kpi-empenhado">R$ 0,00</div>
-          <div class="kpi-meta">
-            Provisão Autorizada: <strong id="kpi-provisao">R$ 0,00</strong>
-          </div>
-        </div>
+      <!-- Navegação de Abas -->
+      <nav class="tabs-nav" role="tablist" aria-label="Seções do painel">
+        <button type="button" role="tab" aria-selected="true" aria-controls="aba-visao-geral" class="tab-btn active" onclick="window.mudarAba('visao-geral', this)">
+          <span aria-hidden="true">📊</span> Visão Geral &amp; Indicadores
+        </button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="aba-empenhos" class="tab-btn" onclick="window.mudarAba('empenhos', this)">
+          <span aria-hidden="true">📑</span> Notas de Empenho (2026)
+        </button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="aba-restos-pagar" class="tab-btn" onclick="window.mudarAba('restos-pagar', this)">
+          <span aria-hidden="true">⏳</span> Restos a Pagar (RPNP / RPP)
+        </button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="aba-fornecedores" class="tab-btn" onclick="window.mudarAba('fornecedores', this)">
+          <span aria-hidden="true">🏢</span> Raio-X de Fornecedores
+        </button>
+      </nav>
 
-        <div class="kpi-card green">
-          <div class="kpi-header">
-            <span class="kpi-label">Despesa Liquidada</span>
-            <span class="kpi-conta">Conta 622920103</span>
+      <!-- ABA 1: VISÃO GERAL -->
+      <section id="aba-visao-geral" class="tab-content active" role="tabpanel">
+        <!-- 4 Cards de KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card blue">
+            <div class="kpi-header">
+              <span class="kpi-label">Despesa Empenhada (2026)</span>
+              <span class="kpi-conta">Conta 62211 / 62213</span>
+            </div>
+            <div class="kpi-value" id="kpi-empenhado">R$ 0,00</div>
+            <div class="kpi-meta">
+              Provisão Autorizada: <strong id="kpi-provisao">R$ 0,00</strong>
+            </div>
           </div>
-          <div class="kpi-value" id="kpi-liquidado">R$ 0,00</div>
-          <div class="kpi-meta">
-            Taxa de Liquidação: <strong id="kpi-taxa-liq">0,0%</strong>
-          </div>
-        </div>
 
-        <div class="kpi-card amber">
-          <div class="kpi-header">
-            <span class="kpi-label">Saldo a Liquidar (2026)</span>
-            <span class="kpi-conta">Conta 622920101</span>
+          <div class="kpi-card green">
+            <div class="kpi-header">
+              <span class="kpi-label">Despesa Liquidada</span>
+              <span class="kpi-conta">Conta 622920103</span>
+            </div>
+            <div class="kpi-value" id="kpi-liquidado">R$ 0,00</div>
+            <div class="kpi-meta">
+              Taxa de Liquidação: <strong id="kpi-taxa-liq">0,0%</strong>
+            </div>
           </div>
-          <div class="kpi-value" id="kpi-a-liquidar">R$ 0,00</div>
-          <div class="kpi-meta">
-            Empenhado − Liquidado (total oficial SIAFI por UG)
-          </div>
-        </div>
 
-        <div class="kpi-card red">
-          <div class="kpi-header">
-            <span class="kpi-label">RPNP a Liquidar (Inscritos)</span>
-            <span class="kpi-conta">Conta 631100000</span>
+          <div class="kpi-card amber">
+            <div class="kpi-header">
+              <span class="kpi-label">Saldo a Liquidar (2026)</span>
+              <span class="kpi-conta">Conta 622920101</span>
+            </div>
+            <div class="kpi-value" id="kpi-a-liquidar">R$ 0,00</div>
+            <div class="kpi-meta">
+              Empenhado − Liquidado (total oficial SIAFI por UG)
+            </div>
           </div>
-          <div class="kpi-value" id="kpi-rpnp-liquidar">R$ 0,00</div>
-          <div class="kpi-meta">
-            Restos a Pagar Não Processados (Risco de Bloqueio)
-          </div>
-        </div>
-      </div>
 
-      <!-- Gráficos Analíticos -->
-      <div class="analytics-grid">
-        <div class="chart-card">
-          <div class="chart-header">
-            <h3 class="chart-title">🔄 Funil de Execução da Despesa (SIAFI)</h3>
-          </div>
-          <div id="chart-funil" class="chart-container"></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="chart-header">
-            <h3 class="chart-title">⏳ Idade das NEs emitidas (valor empenhado)</h3>
-          </div>
-          <div id="chart-aging" class="chart-container"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ABA 2: EMPENHOS A LIQUIDAR (2026) -->
-    <section id="aba-empenhos" class="tab-content" style="display: none;">
-      <div class="table-card">
-        <div class="table-toolbar">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input type="text" id="filtro-busca" class="search-input" placeholder="Buscar por NE, Credor, CNPJ, Processo..." oninput="window.filtrarTabela()">
-          </div>
-          <div class="filter-chips">
-            <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Idade da NE:</span>
-            <button class="chip-btn active" onclick="window.filtrarFaixaAging('todas', this)">Todas</button>
-            <button class="chip-btn" onclick="window.filtrarFaixaAging('0-30 dias', this)">0-30d</button>
-            <button class="chip-btn" onclick="window.filtrarFaixaAging('31-60 dias', this)">31-60d</button>
-            <button class="chip-btn" onclick="window.filtrarFaixaAging('61-90 dias', this)">61-90d</button>
-            <button class="chip-btn" onclick="window.filtrarFaixaAging('> 90 dias', this)">> 90d</button>
+          <div class="kpi-card red">
+            <div class="kpi-header">
+              <span class="kpi-label">RPNP a Liquidar (Inscritos)</span>
+              <span class="kpi-conta">Conta 631100000</span>
+            </div>
+            <div class="kpi-value" id="kpi-rpnp-liquidar">R$ 0,00</div>
+            <div class="kpi-meta">
+              Restos a Pagar Não Processados (Risco de Bloqueio)
+            </div>
           </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="data-table" id="tabela-empenhos">
-            <thead>
-              <tr>
-                <th onclick="window.ordenarPor('ne_num')">Nota de Empenho</th>
-                <th onclick="window.ordenarPor('ug')">UG</th>
-                <th onclick="window.ordenarPor('emissao')">Emissão</th>
-                <th onclick="window.ordenarPor('idade_dias')">Idade (dias)</th>
-                <th onclick="window.ordenarPor('fornecedor')">Favorecido (Credor)</th>
-                <th onclick="window.ordenarPor('processo')">Processo</th>
-                <th onclick="window.ordenarPor('valor_empenhado')">Valor da NE</th>
-                <th onclick="window.ordenarPor('situacao')">Situação</th>
-                <th>Detalhes</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-empenhos">
-              <!-- Injetado via Javascript -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+        <!-- Gráficos Analíticos -->
+        <div class="analytics-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="chart-title"><span aria-hidden="true">🔄</span> Funil de Execução da Despesa (SIAFI)</h2>
+            </div>
+            <div id="chart-funil" class="chart-container" role="img" aria-label="Gráfico de barras do funil de execução da despesa no SIAFI"></div>
+          </div>
 
-    <!-- ABA 3: RESTOS A PAGAR -->
-    <section id="aba-restos-pagar" class="tab-content" style="display: none;">
-      <div class="table-card">
-        <div class="table-toolbar">
-          <h3 style="font-size: 1rem; font-weight: 700;">Restos a Pagar Não Processados por Ação (fonte: Tesouro Gerencial, posição de 02/10/2026)</h3>
-          <span style="font-size: 0.85rem; color: var(--accent-red); font-weight: 700;">⚠️ RPNP: Prioridade para liquidação até o encerramento</span>
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="chart-title"><span aria-hidden="true">⏳</span> Idade das NEs emitidas (valor empenhado)</h2>
+            </div>
+            <div id="chart-aging" class="chart-container" role="img" aria-label="Gráfico de rosca da idade das notas de empenho emitidas"></div>
+          </div>
         </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>UG</th>
-                <th>Ação</th>
-                <th>Denominação da Ação Orçamentária</th>
-                <th style="text-align: right;">Inscrito Original</th>
-                <th style="text-align: right; color: var(--accent-red);">RPNP a Liquidar (631100000)</th>
-                <th style="text-align: right; color: var(--accent-amber);">Em Liquidação (631200000)</th>
-                <th style="text-align: right; color: var(--accent-purple);">Liquidado a Pagar (631300000)</th>
-                <th style="text-align: right; color: var(--accent-green);">Pago (631400000)</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-rap">
-              <!-- Injetado via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ABA 4: FORNECEDORES -->
-    <section id="aba-fornecedores" class="tab-content" style="display: none;">
-      <div class="table-card">
-        <div class="table-toolbar">
-          <h3 style="font-size: 1rem; font-weight: 700;">Top Credores por Valor Empenhado (BCMS, NEs não anuladas)</h3>
-          <span style="font-size: 0.85rem; color: var(--text-muted);">Acompanhamento da Fiscalização Administrativa</span>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>CNPJ / CPF</th>
-                <th>Razão Social</th>
-                <th style="text-align: center;">Qtd. NEs</th>
-                <th style="text-align: right;">Total Empenhado</th>
-                <th style="text-align: center;">% do Empenhado</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-fornecedores">
-              <!-- Injetado via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+      <!-- ABA 2: EMPENHOS A LIQUIDAR (2026) -->
+      <section id="aba-empenhos" class="tab-content" role="tabpanel" style="display: none;">
+        <div class="table-card">
+          <div class="table-toolbar">
+            <div class="search-box">
+              <label class="bcms-vh" for="filtro-busca">Buscar por NE, Credor, CNPJ ou Processo</label>
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input type="search" id="filtro-busca" class="search-input" autocomplete="off" placeholder="Buscar por NE, Credor, CNPJ, Processo..." oninput="window.filtrarTabela()">
+            </div>
+            <div class="filter-chips" role="group" aria-label="Filtrar por idade da nota de empenho">
+              <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Idade da NE:</span>
+              <button type="button" class="chip-btn active" onclick="window.filtrarFaixaAging('todas', this)">Todas</button>
+              <button type="button" class="chip-btn" onclick="window.filtrarFaixaAging('0-30 dias', this)">0-30d</button>
+              <button type="button" class="chip-btn" onclick="window.filtrarFaixaAging('31-60 dias', this)">31-60d</button>
+              <button type="button" class="chip-btn" onclick="window.filtrarFaixaAging('61-90 dias', this)">61-90d</button>
+              <button type="button" class="chip-btn" onclick="window.filtrarFaixaAging('> 90 dias', this)">&gt; 90d</button>
+            </div>
+          </div>
 
-    <!-- Footer -->
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Tabela de Notas de Empenho de 2026">
+            <table class="data-table" id="tabela-empenhos">
+              <thead>
+                <tr>
+                  <th onclick="window.ordenarPor('ne_num')">Nota de Empenho</th>
+                  <th onclick="window.ordenarPor('ug')">UG</th>
+                  <th onclick="window.ordenarPor('emissao')">Emissão</th>
+                  <th onclick="window.ordenarPor('idade_dias')">Idade (dias)</th>
+                  <th onclick="window.ordenarPor('fornecedor')">Favorecido (Credor)</th>
+                  <th onclick="window.ordenarPor('processo')">Processo</th>
+                  <th onclick="window.ordenarPor('valor_empenhado')">Valor da NE</th>
+                  <th onclick="window.ordenarPor('situacao')">Situação</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-empenhos">
+                <!-- Injetado via Javascript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: RESTOS A PAGAR -->
+      <section id="aba-restos-pagar" class="tab-content" role="tabpanel" style="display: none;">
+        <div class="table-card">
+          <div class="table-toolbar">
+            <h2 class="table-toolbar-title">Restos a Pagar Não Processados por Ação (fonte: Tesouro Gerencial, posição de 02/10/2026)</h2>
+            <span style="font-size: 0.85rem; color: var(--accent-red); font-weight: 700;">RPNP: Prioridade para liquidação até o encerramento</span>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Tabela de Restos a Pagar Não Processados por Ação">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>UG</th>
+                  <th>Ação</th>
+                  <th>Denominação da Ação Orçamentária</th>
+                  <th style="text-align: right;">Inscrito Original</th>
+                  <th style="text-align: right; color: var(--accent-red);">RPNP a Liquidar (631100000)</th>
+                  <th style="text-align: right; color: var(--accent-amber);">Em Liquidação (631200000)</th>
+                  <th style="text-align: right; color: var(--accent-purple);">Liquidado a Pagar (631300000)</th>
+                  <th style="text-align: right; color: var(--accent-green);">Pago (631400000)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-rap">
+                <!-- Injetado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: FORNECEDORES -->
+      <section id="aba-fornecedores" class="tab-content" role="tabpanel" style="display: none;">
+        <div class="table-card">
+          <div class="table-toolbar">
+            <h2 class="table-toolbar-title">Top Credores por Valor Empenhado (BCMS, NEs não anuladas)</h2>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Acompanhamento da Fiscalização Administrativa</span>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Tabela dos maiores fornecedores por valor empenhado">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>CNPJ / CPF</th>
+                  <th>Razão Social</th>
+                  <th style="text-align: center;">Qtd. NEs</th>
+                  <th style="text-align: right;">Total Empenhado</th>
+                  <th style="text-align: center;">% do Empenhado</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-fornecedores">
+                <!-- Injetado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Institucional -->
     <footer class="footer">
-      <p>SICOF · Sistema Integrado de Controle Orçamentário e Financeiro · BCMS (160329 / 167329)</p>
-      <p>Base de Apoio Logístico (Ba Ap Log) · Fonte: SIAFI / Tesouro Gerencial · Corte Oficial: 28/10/2026</p>
+      <p>SICOF · Sistema Integrado de Controle Orçamentário e Financeiro · Batalhão Central de Manutenção e Suprimento (BCMS · 160329 / 167329)</p>
+      <p>Base de Apoio Logístico (Ba Ap Log) · Fonte: SIAFI / Tesouro Gerencial · Corte: <span id="footer-corte">2026</span></p>
+      <p class="footer-autoria">Desenvolvido por 3º Sgt De Campos, Aux SALC</p>
     </footer>
   </div>
 
   <!-- Modal Detalhes da NE -->
-  <div id="modal-ne" class="modal-overlay" onclick="window.fecharModal(event)">
+  <div id="modal-ne" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-ne-title" onclick="window.fecharModal(event)">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h2 id="modal-ne-title">📑 Detalhes do Empenho</h2>
-        <button class="modal-close" onclick="window.fecharModalDirect()">✕</button>
+        <h2 id="modal-ne-title">Detalhes do Empenho</h2>
+        <button type="button" class="modal-close" aria-label="Fechar detalhes do empenho" onclick="window.fecharModalDirect()">✕</button>
       </div>
       <div class="modal-body" id="modal-ne-body">
         <!-- Injetado dinamicamente -->
@@ -1047,7 +1055,6 @@
     </div>
   </div>
 
-  <script src="data.js"></script>
   <script>
     // Estado da Aplicação
     var appState = {
@@ -1055,7 +1062,9 @@
       faixaAging: 'todas',
       termoBusca: '',
       colunaOrdenacao: 'valor_empenhado',
-      ordemAsc: false
+      ordemAsc: false,
+      abaAtiva: 'visao-geral',
+      abasRenderizadas: {}
     };
 
     function formatBRL(v) {
@@ -1064,18 +1073,36 @@
     }
 
     window.mudarAba = function(abaId, btn) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
       document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
-      
+
       btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      appState.abaAtiva = abaId;
       var target = document.getElementById('aba-' + abaId);
       if (target) {
         target.style.display = 'block';
-        if (abaId === 'visao-geral') {
-          setTimeout(renderCharts, 50);
-        }
+        renderAbaAtiva(abaId);
       }
     };
+
+    function renderAbaAtiva(abaId) {
+      if (abaId === 'visao-geral') {
+        requestAnimationFrame(renderCharts);
+      } else if (abaId === 'empenhos' && !appState.abasRenderizadas.empenhos) {
+        renderTabelaEmpenhos();
+        appState.abasRenderizadas.empenhos = true;
+      } else if (abaId === 'restos-pagar' && !appState.abasRenderizadas['restos-pagar']) {
+        renderTabelaRAP();
+        appState.abasRenderizadas['restos-pagar'] = true;
+      } else if (abaId === 'fornecedores' && !appState.abasRenderizadas.fornecedores) {
+        renderTabelaFornecedores();
+        appState.abasRenderizadas.fornecedores = true;
+      }
+    }
 
     window.filtrarPorUG = function(ug) {
       appState.ugSelecionada = ug;
@@ -1122,6 +1149,8 @@
         '• Totais de liquidação são oficiais por UG; <strong>a planilha de empenhos não discrimina a liquidação individual por NE</strong> — ' + au.qtd_nes_anuladas_valor_zero + ' NEs com valor zero são <em>anuladas</em>, não liquidadas.<br>' +
         '• Conferência do empenhado (planilha × SIAFI): UG 167329 diferença ' + formatBRL(cf['167329'].diferenca) + ' · UG 160329 diferença ' + formatBRL(dif) + statusDif + '.<br>' +
         '• RPNP: ' + md.fonte_rpnp + '.';
+      var footerCorte = document.getElementById('footer-corte');
+      if (footerCorte && md.corte_atualizacao) footerCorte.innerText = md.corte_atualizacao;
       var tot = LIQUIDACAO_DATA.totais_siafi[appState.ugSelecionada] || LIQUIDACAO_DATA.totais_siafi.consolidado;
       var rap = LIQUIDACAO_DATA.totais_rap;
 
@@ -1136,21 +1165,54 @@
       document.getElementById('kpi-a-liquidar').innerText = formatBRL(tot.a_liquidar);
       document.getElementById('kpi-rpnp-liquidar').innerText = formatBRL(rap_a_liq);
 
-      renderCharts();
-      renderTabelaEmpenhos();
-      renderTabelaRAP();
-      renderTabelaFornecedores();
+      appState.abasRenderizadas = {};
+      renderAbaAtiva(appState.abaAtiva);
     }
 
     var chartFunil = null;
     var chartAging = null;
 
+    function lerCoresGraficos() {
+      var rootStyle = getComputedStyle(document.documentElement);
+      var probe = document.getElementById('bcms-chart-color-probe');
+      if (!probe) {
+        probe = document.createElement('span');
+        probe.id = 'bcms-chart-color-probe';
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.position = 'fixed';
+        probe.style.visibility = 'hidden';
+        probe.style.pointerEvents = 'none';
+        document.documentElement.appendChild(probe);
+      }
+      function cor(token) {
+        probe.style.color = '';
+        probe.style.color = 'var(' + token + ')';
+        return getComputedStyle(probe).color || rootStyle.color;
+      }
+      return {
+        fontFamily: rootStyle.getPropertyValue('--bcms-fonte').trim() || rootStyle.fontFamily,
+        texto: cor('--bcms-texto'),
+        texto2: cor('--bcms-texto-2'),
+        superficie: cor('--bcms-superficie'),
+        grid: cor('--chart-grid'),
+        tooltipBg: cor('--chart-tooltip-bg'),
+        tooltipBorder: cor('--chart-tooltip-border'),
+        tooltipText: cor('--chart-tooltip-text'),
+        pago: cor('--chart-pago'),
+        liquidado: cor('--chart-liquidado'),
+        aLiquidar: cor('--chart-a-liquidar'),
+        empenhado: cor('--chart-empenhado'),
+        aging0: cor('--chart-aging-0'),
+        aging30: cor('--chart-aging-30'),
+        aging60: cor('--chart-aging-60'),
+        aging90: cor('--chart-aging-90')
+      };
+    }
+
     function renderCharts() {
       if (!window.echarts || !LIQUIDACAO_DATA) return;
-      var isDark = (window.BCMS_TEMA ? window.BCMS_TEMA.atual() : document.documentElement.dataset.theme) === 'dark';
-      var textColor = isDark ? '#f1f5f9' : '#0f172a';
-      var subTextColor = isDark ? '#94a3b8' : '#475569';
-
+      var c = lerCoresGraficos();
+      var compacto = window.innerWidth < 520;
       var tot = LIQUIDACAO_DATA.totais_siafi[appState.ugSelecionada] || LIQUIDACAO_DATA.totais_siafi.consolidado;
 
       // 1. Gráfico de Funil / Barras Horizontais
@@ -1159,37 +1221,46 @@
         if (!chartFunil) chartFunil = echarts.init(funilDom);
         var funilOption = {
           backgroundColor: 'transparent',
-          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-          grid: { top: 20, right: 30, bottom: 20, left: 120 },
+          textStyle: { fontFamily: c.fontFamily, color: c.texto },
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            backgroundColor: c.tooltipBg,
+            borderColor: c.tooltipBorder,
+            textStyle: { color: c.tooltipText }
+          },
+          grid: { top: 16, right: compacto ? 16 : 115, bottom: 20, left: 12, containLabel: true },
           xAxis: {
             type: 'value',
-            axisLabel: { color: subTextColor, formatter: v => 'R$ ' + (v/1000000).toFixed(1) + 'M' },
-            splitLine: { lineStyle: { color: isDark ? '#334155' : '#e2e8f0' } }
+            axisLabel: { color: c.texto2, formatter: v => 'R$ ' + (v / 1000000).toFixed(1) + 'M' },
+            splitLine: { lineStyle: { color: c.grid } }
           },
           yAxis: {
             type: 'category',
-            data: ['Pago', 'Liquidado', 'A Liquidar', 'Empenhado Total'],
-            axisLabel: { color: textColor, fontWeight: 'bold' }
+            data: ['Pago', 'Liquidado', 'A Liquidar', 'Empenhado'],
+            axisLabel: { color: c.texto, fontWeight: 600 },
+            axisLine: { lineStyle: { color: c.grid } }
           },
           series: [{
             name: 'Valor (R$)',
             type: 'bar',
-            barWidth: '45%',
+            barWidth: '48%',
             data: [
-              { value: tot.pago, itemStyle: { color: '#10b981' } },
-              { value: tot.liquidado, itemStyle: { color: '#0284c7' } },
-              { value: tot.a_liquidar, itemStyle: { color: '#f59e0b' } },
-              { value: tot.empenhado, itemStyle: { color: '#38bdf8' } }
+              { value: tot.pago, itemStyle: { color: c.pago, borderRadius: [0, 6, 6, 0] } },
+              { value: tot.liquidado, itemStyle: { color: c.liquidado, borderRadius: [0, 6, 6, 0] } },
+              { value: tot.a_liquidar, itemStyle: { color: c.aLiquidar, borderRadius: [0, 6, 6, 0] } },
+              { value: tot.empenhado, itemStyle: { color: c.empenhado, borderRadius: [0, 6, 6, 0] } }
             ],
             label: {
-              show: true,
+              show: !compacto,
               position: 'right',
-              color: textColor,
+              color: c.texto,
+              fontWeight: 600,
               formatter: p => formatBRL(p.value)
             }
           }]
         };
-        chartFunil.setOption(funilOption);
+        chartFunil.setOption(funilOption, true);
       }
 
       // 2. Gráfico de Aging Dinâmico por UG
@@ -1216,28 +1287,32 @@
 
         var agingOption = {
           backgroundColor: 'transparent',
+          textStyle: { fontFamily: c.fontFamily, color: c.texto },
           tooltip: {
             trigger: 'item',
+            backgroundColor: c.tooltipBg,
+            borderColor: c.tooltipBorder,
+            textStyle: { color: c.tooltipText },
             formatter: p => `<b>${p.name}</b><br>${formatBRL(p.value)} (${p.percent}%)`
           },
-          legend: { bottom: 0, textStyle: { color: textColor } },
+          legend: { bottom: 0, textStyle: { color: c.texto } },
           series: [{
             name: 'Faixa de Aging',
             type: 'pie',
             radius: ['45%', '70%'],
-            center: ['50%', '45%'],
+            center: ['50%', '44%'],
             avoidLabelOverlap: false,
-            itemStyle: { borderRadius: 6, borderColor: isDark ? '#151d2f' : '#ffffff', borderWidth: 2 },
+            itemStyle: { borderRadius: 6, borderColor: c.superficie, borderWidth: 2 },
             label: { show: false },
             data: [
-              { value: ag['0-30 dias'].valor, name: '0-30d (Verde)', itemStyle: { color: '#10b981' } },
-              { value: ag['31-60 dias'].valor, name: '31-60d (Amarelo)', itemStyle: { color: '#f59e0b' } },
-              { value: ag['61-90 dias'].valor, name: '61-90d (Laranja)', itemStyle: { color: '#f97316' } },
-              { value: ag['> 90 dias'].valor, name: '> 90d (Crítico)', itemStyle: { color: '#ef4444' } }
+              { value: ag['0-30 dias'].valor, name: '0-30d (Regular)', itemStyle: { color: c.aging0 } },
+              { value: ag['31-60 dias'].valor, name: '31-60d (Atenção)', itemStyle: { color: c.aging30 } },
+              { value: ag['61-90 dias'].valor, name: '61-90d (Alerta)', itemStyle: { color: c.aging60 } },
+              { value: ag['> 90 dias'].valor, name: '> 90d (Crítico)', itemStyle: { color: c.aging90 } }
             ]
           }]
         };
-        chartAging.setOption(agingOption);
+        chartAging.setOption(agingOption, true);
       }
     }
 
@@ -1271,10 +1346,9 @@
         return appState.ordemAsc ? ((vA || 0) - (vB || 0)) : ((vB || 0) - (vA || 0));
       });
 
-      lista.forEach(e => {
-        var tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><span class="ne-link" onclick="window.abrirModal('${e.key}')">${e.ne_num}</span></td>
+      tbody.innerHTML = lista.map(e => `
+        <tr>
+          <td><button type="button" class="ne-link" onclick="window.abrirModal('${e.key}')">${e.ne_num}</button></td>
           <td><span style="font-family:var(--font-mono);">${e.ug}</span></td>
           <td>${e.emissao}</td>
           <td>${e.idade_dias}d</td>
@@ -1282,10 +1356,9 @@
           <td><small>${e.processo}</small></td>
           <td><span class="currency-val">${formatBRL(e.valor_empenhado)}</span></td>
           <td>${e.situacao === 'ANULADA' ? '<span class="badge-aging vermelho">ANULADA (valor zero)</span>' : '<span class="badge-aging amarelo">Liquidação não informada na fonte</span>'}</td>
-          <td><button class="btn-control" style="padding:4px 8px;font-size:0.75rem;" onclick="window.abrirModal('${e.key}')">🔍 Ver</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
+          <td><button type="button" class="btn-control" style="min-height:36px;padding:4px 10px;font-size:0.75rem;" onclick="window.abrirModal('${e.key}')">Ver</button></td>
+        </tr>
+      `).join('');
     }
 
     function renderTabelaRAP() {
@@ -1375,7 +1448,7 @@
       }
 
       document.getElementById('modal-ne-body').innerHTML = `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="modal-grid-2">
           <div class="modal-field">
             <div class="modal-field-label">Unidade Gestora:</div>
             <div class="modal-field-value">${emp.ug} - ${emp.ug_nome}</div>
@@ -1402,7 +1475,7 @@
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:16px 0;padding:12px;background:var(--bg-secondary);border-radius:6px;">
+        <div class="modal-grid-3">
           <div><small style="color:var(--text-muted);">Valor da NE:</small><br><strong>${formatBRL(emp.valor_empenhado)}</strong></div>
           <div><small style="color:var(--text-muted);">Situação:</small><br><strong>${emp.situacao}</strong></div>
           <div><small style="color:var(--text-muted);">Liquidação:</small><br><strong>não informada na fonte</strong></div>
@@ -1458,6 +1531,12 @@
       URL.revokeObjectURL(url);
     };
 
+    function agendarRedesenhoGraficos() {
+      requestAnimationFrame(function() {
+        renderCharts();
+      });
+    }
+
     // Inicialização ao carregar
     window.addEventListener('DOMContentLoaded', function() {
       if (window.LIQUIDACAO_DATA) {
@@ -1465,7 +1544,16 @@
       }
     });
 
-    document.addEventListener('bcms:tema', renderCharts);
+    document.addEventListener('bcms:tema', agendarRedesenhoGraficos);
+
+    var midiaTemaEscuro = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (midiaTemaEscuro && midiaTemaEscuro.addEventListener) {
+      midiaTemaEscuro.addEventListener('change', agendarRedesenhoGraficos);
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') window.fecharModalDirect();
+    });
 
     window.addEventListener('resize', function() {
       if (chartFunil) chartFunil.resize();
