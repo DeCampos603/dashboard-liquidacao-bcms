@@ -1,19 +1,25 @@
 # -*- coding: utf-8 -*-
 """
 Script Orquestrador Mestre: Build do Dashboard de Liquidação BCMS
-Gera a aplicação autocontida HTML5 para GitHub Pages com dados do SIAFI/PCASP injetados inline.
+Extrai a base SIAFI/PCASP e grava os dados em site/data.js, mantendo site/index.html intacto.
 """
 
-import os
 import sys
 import json
 import pathlib
 import subprocess
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 REPO_DIR = pathlib.Path(__file__).resolve().parent
 SCRIPTS_DIR = REPO_DIR / "scripts"
 DATA_JSON = REPO_DIR / "data" / "liquidacao_data.json"
 HTML_FILE = REPO_DIR / "site" / "index.html"
+DATA_JS = REPO_DIR / "site" / "data.js"
+
 
 def build():
     print("==================================================================")
@@ -25,7 +31,7 @@ def build():
     extrator_py = SCRIPTS_DIR / "extrair_liquidacao_bcms.py"
     print(f"1. Executando extrator: {extrator_py.name}...")
     cmd = [sys.executable, str(extrator_py)]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if res.returncode != 0:
         print(f"Erro ao extrair dados:\n{res.stderr}")
         sys.exit(1)
@@ -36,39 +42,32 @@ def build():
     if not DATA_JSON.exists():
         print("Erro: liquidacao_data.json não foi gerado.")
         sys.exit(1)
-    data_content = DATA_JSON.read_text(encoding="utf-8")
+    payload = json.loads(DATA_JSON.read_text(encoding="utf-8"))
 
-    # 3. Injeta no index.html
-    print("3. Injetando dados inline no site/index.html...")
+    # 3. Grava site/data.js (sem alterar site/index.html)
+    print("3. Gravando dados em site/data.js...")
     if not HTML_FILE.exists():
         print("Erro: site/index.html não encontrado.")
         sys.exit(1)
-    
+
+    compact_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    compact_json = compact_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    DATA_JS.write_text(
+        "// Gerado automaticamente por gerar_dashboard.py — não editar manualmente.\n"
+        f"window.LIQUIDACAO_DATA = {compact_json};\n",
+        encoding="utf-8",
+    )
+    print(f"-> site/data.js gravado com sucesso ({DATA_JS.stat().st_size / 1024:.1f} KB)!")
+
     html_content = HTML_FILE.read_text(encoding="utf-8")
-    
-    # Substitui a declaração da variável LIQUIDACAO_DATA
-    target_var = "var LIQUIDACAO_DATA = null;"
-    if target_var in html_content:
-        replacement = f"var LIQUIDACAO_DATA = {data_content};"
-        new_html = html_content.replace(target_var, replacement, 1)
-        HTML_FILE.write_text(new_html, encoding="utf-8")
-        print("-> Dados injetados com sucesso!")
-    else:
-        # Se já foi injetado antes, substitui via regex
-        import re
-        new_html = re.sub(
-            r'var LIQUIDACAO_DATA\s*=\s*\{.*?\};',
-            f'var LIQUIDACAO_DATA = {data_content};',
-            html_content,
-            flags=re.DOTALL
-        )
-        HTML_FILE.write_text(new_html, encoding="utf-8")
-        print("-> Dados reinjetados com sucesso via regex!")
+    if "data.js" not in html_content:
+        print("Aviso: site/index.html não referencia data.js.")
 
     print("==================================================================")
     print("  BUILD CONCLUÍDO COM SUCESSO!")
-    print(f"  Arquivo pronto para GitHub Pages: {HTML_FILE}")
+    print(f"  Arquivos prontos para GitHub Pages: {HTML_FILE.name} + {DATA_JS.name}")
     print("==================================================================")
+
 
 if __name__ == "__main__":
     build()
