@@ -43,7 +43,9 @@ RPNP_DATA_REF = "02/10/2026"
 
 def num(x):
     try:
-        return float(x)
+        if isinstance(x, (int, float)):
+            return float(x)
+        return float(str(x).strip().replace(".", "").replace(",", "."))
     except Exception:
         return 0.0
 
@@ -83,7 +85,10 @@ def extrair_empenhos(xlsx_path, corte):
     wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
     ws = wb["EMPENHO"] if "EMPENHO" in wb.sheetnames else wb.active
     nes, cur = {}, None
+    cur_emissao = ""
     for r in ws.iter_rows(min_row=6, values_only=True):
+        if r[2]:
+            cur_emissao = str(r[2]).strip()
         if r[4]:
             raw = str(r[4])
             cur = None
@@ -91,7 +96,7 @@ def extrair_empenhos(xlsx_path, corte):
                 continue
             ug, ne_num = raw[:6], raw[11:]
             key = f"{ug}_{ne_num}"
-            emissao = str(r[2]).strip() if r[2] else ""
+            emissao = cur_emissao
             aging = 0
             try:
                 p = emissao.split("/")
