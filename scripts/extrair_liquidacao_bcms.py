@@ -27,6 +27,9 @@ except Exception:
     pass
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+from leitor_tg import ler_linhas  # noqa: E402
+
 PROJECT_DIR = SCRIPT_DIR.parent
 DATA_DIR = PROJECT_DIR / "data"
 CACHE_XLSX = DATA_DIR / "empenhos_cache.xlsx"
@@ -39,6 +42,10 @@ DEFAULT_EMPENHOS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTGXyEQ
 UGS = ("160329", "167329")
 UG_NOME = {"160329": "BCMS (OGU)", "167329": "BCMS (FEx)"}
 RPNP_DATA_REF = "02/10/2026"
+COLUNAS_OBRIGATORIAS = (
+    "ug", "emissao", "ne", "favorecido_doc", "favorecido_nome", "valor", "nd", "pi", "descricao",
+    "item_seq", "item_desc", "op_valor", "op_nome", "tipo_nome", "status_assinatura",
+)
 
 
 def num(x):
@@ -70,71 +77,67 @@ def obter_planilha_empenhos():
             CACHE_XLSX.write_bytes(content)
             print(f"-> Planilha baixada do Drive ({len(content) / 1024:.1f} KB).")
             return CACHE_XLSX, "Google Drive (baixada agora)"
+        motivo = "o Drive não devolveu uma planilha"
     except Exception as e:
-        print(f"[AVISO] Falha no download ({e}).")
+        motivo = f"falha no download ({e})"
     if CACHE_XLSX.exists() and CACHE_XLSX.stat().st_size > 5000:
-        print("-> Usando cache versionado.")
+        print(f"*** ATENÇÃO: {motivo}. Usando o cache versionado: valores e NEs posteriores a ele NÃO aparecem.")
         return CACHE_XLSX, "Cache versionado (Drive indisponível)"
     if LOCAL_EMPENHO.exists():
+        print(f"*** ATENÇÃO: {motivo}. Usando {LOCAL_EMPENHO}: valores e NEs posteriores a ele NÃO aparecem.")
         return LOCAL_EMPENHO, "Arquivo local do acervo"
-    raise FileNotFoundError("Planilha de empenhos indisponível.")
+    raise FileNotFoundError(f"Planilha de empenhos indisponível: {motivo}.")
 
 
 def extrair_empenhos(xlsx_path, corte):
-    """Uma NE = linha com col 4 preenchida; as linhas seguintes (col 4 vazia) são itens dela."""
+    """Uma NE por registro. Toda linha dela, inclusive a primeira, é uma operação de item."""
     wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
     ws = wb["EMPENHO"] if "EMPENHO" in wb.sheetnames else wb.active
-    nes, cur = {}, None
-    cur_emissao = ""
-    for r in ws.iter_rows(min_row=6, values_only=True):
-        if r[2]:
-            cur_emissao = str(r[2]).strip()
-        if r[4]:
-            raw = str(r[4])
-            cur = None
-            if not raw.startswith(UGS):
-                continue
-            ug, ne_num = raw[:6], raw[11:]
-            key = f"{ug}_{ne_num}"
-            emissao = cur_emissao
+    nes = {}
+    for linha in ler_linhas(ws.iter_rows(values_only=True), COLUNAS_OBRIGATORIAS):
+        raw = linha.texto("ne")
+        if not raw.startswith(UGS):
+            continue
+        ug, ne_num = raw[:6], raw[11:]
+        key = f"{ug}_{ne_num}"
+        if linha.nova_ne:
+            emissao = linha.texto("emissao")
             aging = 0
             try:
                 p = emissao.split("/")
                 aging = (corte - datetime.date(int(p[2]), int(p[1]), int(p[0]))).days
             except Exception:
                 pass
-            desc = str(r[20]).strip() if r[20] else ""
+            desc = linha.texto("descricao")
             m_proc = re.search(r"(PE\s*[\d/_-]+|PREG[ÃA]O\s*[\d/_-]+|DISPENSA\s*[\d/_-]+|DIEX\s*[\d/_-]+)", desc, re.I)
             m_nc = re.search(r"(20\d{2}NC\d{6})", desc)
-            valor = round(num(r[7]), 2)
+            valor = float(linha.decimal("valor"))
             nes[key] = {
                 "key": key, "ne_num": ne_num, "ne_full": raw, "ug": ug, "ug_nome": UG_NOME[ug],
                 "emissao": emissao, "idade_dias": max(0, aging),
-                "cnpj": format_cnpj(r[5]),
-                "fornecedor": str(r[6]).strip() if r[6] else "-",
-                "nd": str(r[8]).strip() if r[8] else "-",
-                "pi": str(r[10]).strip() if r[10] else "-",
-                "tipo": str(r[19]).strip() if r[19] else "-",
+                "cnpj": format_cnpj(linha.texto("favorecido_doc")),
+                "fornecedor": linha.texto("favorecido_nome") or "-",
+                "nd": linha.texto("nd") or "-",
+                "pi": linha.texto("pi") or "-",
+                "tipo": linha.texto("tipo_nome") or "-",
                 "objeto": desc,
                 "processo": m_proc.group(1).upper() if m_proc else "-",
                 "nc_origem": m_nc.group(1) if m_nc else "-",
-                "status_assinatura": str(r[22]).strip() if r[22] else "-",
+                "status_assinatura": linha.texto("status_assinatura") or "-",
                 "valor_empenhado": valor,
                 "situacao": "ANULADA" if abs(valor) < 0.005 else "EMPENHADA",
                 "valor_liquidado": None,
                 "saldo_a_liquidar": None,
                 "itens": [],
             }
-            cur = key
-        elif cur:
-            desc_item = str(r[13]).strip() if r[13] else ""
-            if desc_item and len(nes[cur]["itens"]) < 8:
-                nes[cur]["itens"].append({
-                    "item_num": str(int(num(r[12]))) if r[12] is not None else "-",
-                    "descricao": desc_item,
-                    "operacao": str(r[17]).strip() if r[17] else "-",
-                    "valor": round(num(r[16]), 2),
-                })
+        desc_item = linha.texto("item_desc")
+        if desc_item and len(nes[key]["itens"]) < 8:
+            nes[key]["itens"].append({
+                "item_num": linha.texto("item_seq") or "-",
+                "descricao": desc_item,
+                "operacao": linha.texto("op_nome") or "-",
+                "valor": float(linha.decimal("op_valor")),
+            })
     wb.close()
     return list(nes.values())
 
